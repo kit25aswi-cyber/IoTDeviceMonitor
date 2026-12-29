@@ -31,4 +31,75 @@ public class DeviceServiceTests
     [Fact] public void InvalidIp_Throws() { Assert.Throws<ArgumentException>(() => new Router { DeviceId="X", DeviceName="B", IpAddress="999.999.999.999" }); }
     [Fact] public void Report_CountsStatuses() { var devices = new List<Device> { new Router("R1","A","10.0.0.1",DeviceStatus.Online), new Router("R2","B","10.0.0.2",DeviceStatus.Offline), new Router("R3","C","10.0.0.3",DeviceStatus.Online), new Router("R4","D","10.0.0.4",DeviceStatus.Maintenance) }; var r = new ReportService().GenerateHealthReport(devices); Assert.Contains("Online      : 2", r); Assert.Contains("Offline     : 1", r); Assert.Contains("Maintenance : 1", r); }
     [Fact] public void SaveLoad_RoundTrips() { var r = new FakeRepository(); var l = new LoggingService(Path.Combine(Path.GetTempPath(),$"x_{Guid.NewGuid()}.txt")); var s = new DeviceService(r, l); s.AddDevice(new Router("R1","A","10.0.0.1",DeviceStatus.Online)); s.SaveAll(); var s2 = new DeviceService(r, l); s2.LoadAll(); Assert.Single(s2.GetAll()); }
+
+
+	[Fact]
+	public void Add_NullDevice_Throws()
+	{
+		var s = Make(out _);
+
+		Assert.Throws<ArgumentNullException>(
+			() => s.AddDevice(null!));
+	}
+
+	[Fact]
+	public void Update_ChangesDeviceDetails()
+	{
+		var s = Make(out _);
+
+		s.AddDevice(new Router(
+			"R1", "OldName", "10.0.0.1", DeviceStatus.Offline));
+
+		s.UpdateDevice(
+			"R1", "NewName", "10.0.0.2", DeviceStatus.Online);
+
+		var device = s.FindById("R1")!;
+
+		Assert.Equal("NewName", device.DeviceName);
+		Assert.Equal("10.0.0.2", device.IpAddress);
+		Assert.Equal(DeviceStatus.Online, device.Status);
+	}
+
+	[Fact]
+	public void Update_MissingDevice_Throws()
+	{
+		var s = Make(out _);
+
+		Assert.Throws<InvalidOperationException>(
+			() => s.UpdateDevice(
+				"UNKNOWN", "Name", "10.0.0.1", DeviceStatus.Online));
+	}
+
+	[Fact]
+	public void Delete_MissingDevice_ReturnsFalse()
+	{
+		var s = Make(out _);
+
+		Assert.False(s.DeleteDevice("UNKNOWN"));
+	}
+
+	[Fact]
+	public void FindById_CaseInsensitive()
+	{
+		var s = Make(out _);
+
+		s.AddDevice(new Router(
+			"Router1", "Main Router", "10.0.0.1", DeviceStatus.Online));
+
+		Assert.NotNull(s.FindById("router1"));
+	}
+
+	[Fact]
+	public void Update_InvalidIp_Throws()
+	{
+		var s = Make(out _);
+
+		s.AddDevice(new Router(
+			"R1", "Router", "10.0.0.1", DeviceStatus.Online));
+
+		Assert.Throws<ArgumentException>(
+			() => s.UpdateDevice(
+				"R1", "Router", "999.999.999.999", null));
+	}
+
 }
