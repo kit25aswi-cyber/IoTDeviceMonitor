@@ -9,7 +9,15 @@ public class JsonDeviceRepository : IDeviceRepository
     private readonly string _filePath;
     private const string DataFolder = "data";
     private const string FileName = "devices.json";
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new DeviceJsonConverter() } };
+    private static readonly JsonSerializerOptions Options = new() 
+    {
+    WriteIndented = true, 
+    Converters = 
+    {
+        new DeviceJsonConverter(),
+        new JsonStringEnumConverter()
+    } 
+    };
     public JsonDeviceRepository() { _filePath = Path.Combine(DataFolder, FileName); }
     public JsonDeviceRepository(string filePath) { _filePath = filePath; }
 
@@ -25,11 +33,28 @@ public class JsonDeviceRepository : IDeviceRepository
         catch (JsonException j) { Console.WriteLine($"[ERROR] Corrupt JSON: {j.Message}"); return new(); }
         catch (IOException io) { Console.WriteLine($"[ERROR] Cannot read: {io.Message}"); return new(); }
     }
-    public void Save(List<Device> devices)
-    {
-        try { Directory.CreateDirectory(DataFolder); File.WriteAllText(_filePath, JsonSerializer.Serialize(devices, Options)); }
-        catch (IOException io) { Console.WriteLine($"[ERROR] Cannot save: {io.Message}"); throw; }
-    }
+	public void Save(List<Device> devices)
+	{
+		try
+		{
+			var directory = Path.GetDirectoryName(
+				Path.GetFullPath(_filePath));
+
+			if (!string.IsNullOrEmpty(directory))
+			{
+				Directory.CreateDirectory(directory);
+			}
+
+			File.WriteAllText(
+				_filePath,
+				JsonSerializer.Serialize(devices, Options));
+		}
+		catch (IOException io)
+		{
+			Console.WriteLine($"[ERROR] Cannot save: {io.Message}");
+			throw;
+		}
+	}
 }
 
 public class DeviceJsonConverter : JsonConverter<Device>
@@ -39,14 +64,14 @@ public class DeviceJsonConverter : JsonConverter<Device>
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = doc.RootElement;
         if (!root.TryGetProperty("$type", out var tp)) throw new JsonException("Missing $type");
-        return tp.GetString() switch
-        {
-            "Router" => JsonSerializer.Deserialize<Router>(root.GetRawText()),
-            "Switch" => JsonSerializer.Deserialize<Switch>(root.GetRawText()),
-            "Server" => JsonSerializer.Deserialize<Server>(root.GetRawText()),
-            var s => throw new JsonException($"Unknown type: {s}")
-        };
-    }
+		return tp.GetString() switch
+		{
+			"Router" => JsonSerializer.Deserialize<Router>(root.GetRawText(), o),
+			"Switch" => JsonSerializer.Deserialize<Switch>(root.GetRawText(), o),
+			"Server" => JsonSerializer.Deserialize<Server>(root.GetRawText(), o),
+			var s => throw new JsonException($"Unknown type: {s}")
+		};
+	}
     public override void Write(Utf8JsonWriter w, Device v, JsonSerializerOptions o)
     {
         w.WriteStartObject();

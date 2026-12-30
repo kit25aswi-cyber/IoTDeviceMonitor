@@ -2,6 +2,7 @@
 using IoTDeviceMonitor.Models;
 using IoTDeviceMonitor.Services;
 using Xunit;
+using IoTDeviceMonitor.Data;
 
 namespace IoTDeviceMonitor.Tests;
 
@@ -102,4 +103,39 @@ public class DeviceServiceTests
 				"R1", "Router", "999.999.999.999", null));
 	}
 
+	[Fact]
+	public void JsonRepository_SaveLoad_RoundTrips()
+	{
+		var filePath = Path.Combine(
+			Path.GetTempPath(),
+			$"iot_devices_{Guid.NewGuid()}.json");
+
+		try
+		{
+			var repository = new JsonDeviceRepository(filePath);
+
+			var devices = new List<Device>
+		{
+			new Router("R1", "Main Router", "10.0.0.1", DeviceStatus.Online),
+			new Server("S1", "Main Server", "10.0.0.2", DeviceStatus.Offline)
+		};
+
+			repository.Save(devices);
+
+			var loaded = repository.Load();
+
+			Assert.Equal(2, loaded.Count);
+			Assert.IsType<Router>(loaded[0]);
+			Assert.IsType<Server>(loaded[1]);
+			Assert.Equal("R1", loaded[0].DeviceId);
+			Assert.Equal("S1", loaded[1].DeviceId);
+			Assert.Equal(DeviceStatus.Online, loaded[0].Status);
+			Assert.Equal(DeviceStatus.Offline, loaded[1].Status);
+		}
+		finally
+		{
+			if (File.Exists(filePath))
+				File.Delete(filePath);
+		}
+	}
 }
