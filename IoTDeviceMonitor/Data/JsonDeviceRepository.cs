@@ -2,6 +2,7 @@
 using System.Text.Json.Serialization;
 using IoTDeviceMonitor.Interfaces;
 using IoTDeviceMonitor.Models;
+
 namespace IoTDeviceMonitor.Data;
 
 public class JsonDeviceRepository : IDeviceRepository
@@ -59,20 +60,30 @@ public class JsonDeviceRepository : IDeviceRepository
 
 public class DeviceJsonConverter : JsonConverter<Device>
 {
-    public override Device? Read(ref Utf8JsonReader reader, Type t, JsonSerializerOptions o)
-    {
-        using var doc = JsonDocument.ParseValue(ref reader);
-        var root = doc.RootElement;
-        if (!root.TryGetProperty("$type", out var tp)) throw new JsonException("Missing $type");
+
+	public override Device? Read(ref Utf8JsonReader reader, Type t, JsonSerializerOptions o)
+	{
+		using var doc = JsonDocument.ParseValue(ref reader);
+		var root = doc.RootElement;
+
+		if (!root.TryGetProperty("$type", out var tp))
+			throw new JsonException("Missing $type");
+
+		var options = new JsonSerializerOptions(o);
+		options.Converters.Remove(
+			options.Converters.First(c => c is DeviceJsonConverter)
+		);
+
 		return tp.GetString() switch
 		{
-			"Router" => JsonSerializer.Deserialize<Router>(root.GetRawText(), o),
-			"Switch" => JsonSerializer.Deserialize<Switch>(root.GetRawText(), o),
-			"Server" => JsonSerializer.Deserialize<Server>(root.GetRawText(), o),
+			"Router" => JsonSerializer.Deserialize<Router>(root.GetRawText(), options),
+			"Switch" => JsonSerializer.Deserialize<Switch>(root.GetRawText(), options),
+			"Server" => JsonSerializer.Deserialize<Server>(root.GetRawText(), options),
 			var s => throw new JsonException($"Unknown type: {s}")
 		};
 	}
-    public override void Write(Utf8JsonWriter w, Device v, JsonSerializerOptions o)
+
+	public override void Write(Utf8JsonWriter w, Device v, JsonSerializerOptions o)
     {
         w.WriteStartObject();
         w.WriteString("$type", v.DeviceType);

@@ -103,6 +103,15 @@ public class Program
         if (c == 1) _service.SortById(); else _service.SortByName();
         Console.WriteLine("Sorted."); Pause();
     }
-    private static void Report() { Console.WriteLine(_report.GenerateHealthReport(_service.GetAll().ToList())); Pause(); }
-    private static void Pause() { Console.WriteLine("\nPress Enter..."); Console.ReadLine(); }
+	private static void Report()
+	{
+		string report = _report.GenerateHealthReport(_service.GetAll().ToList());
+		Console.WriteLine(report);
+		Directory.CreateDirectory("reports");
+		string path = Path.Combine("reports", $"health_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+		File.WriteAllText(path, report);
+		Console.WriteLine($"Report saved to {path}");
+		Pause();
+	}
+	private static void Pause() { Console.WriteLine("\nPress Enter..."); Console.ReadLine(); }
 }
